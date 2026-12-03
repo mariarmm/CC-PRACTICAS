@@ -1,0 +1,21 @@
+#cloud-config
+# Cabecera obligatoria: indica a Ubuntu que este fichero es una
+# configuración de cloud-init.
+
+# Actualiza la lista de paquetes antes de instalar nada
+package_update: true
+
+# Paquetes a instalar en el primer arranque:
+#   docker.io        -> el motor de Docker
+#   docker-compose-v2 -> el comando "docker compose"
+packages:
+  - docker.io
+  - docker-compose-v2
+
+# Comandos que se ejecutan una vez instalados los paquetes
+runcmd:
+  # Arranca Docker y lo deja activo en cada reinicio
+  - systemctl enable --now docker
+  # Permite al usuario administrador usar Docker sin "sudo"
+  # (${admin_username} lo rellena Terraform con el valor de la variable)
+  - usermod -aG docker ${admin_username}

@@ -148,6 +148,13 @@ resource "azurerm_linux_virtual_machine" "main" {
 
   network_interface_ids = [azurerm_network_interface.vm.id]
 
+  # Script de arranque: instala Docker en el primer inicio.
+  # templatefile() sustituye ${admin_username} dentro del fichero,
+  # y Azure exige que el contenido vaya codificado en base64.
+  custom_data = base64encode(templatefile("${path.module}/cloud-init.yaml", {
+    admin_username = var.admin_username
+  }))
+
   # Disco del sistema operativo
   os_disk {
     caching              = "ReadWrite"
