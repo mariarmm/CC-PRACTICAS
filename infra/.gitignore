@@ -1,0 +1,13 @@
+# Estado de Terraform: puede contener datos sensibles
+*.tfstate
+*.tfstate.*
+
+# Valores de variables (pueden llevar secretos)
+*.tfvars
+*.tfvars.json
+
+# Carpeta local de plugins y caché de Terraform
+.terraform/
+
+# Planes guardados
+*.tfplan
