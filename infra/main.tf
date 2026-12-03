@@ -163,3 +163,78 @@ resource "azurerm_linux_virtual_machine" "main" {
     version   = "latest"
   }
 }
+
+# ---------------------------------------------------------------
+# DISCO DE DATOS
+# Disco gestionado independiente de la VM, para los datos de
+# PostgreSQL. Standard_LRS = HDD estándar, el más barato.
+# Cobra mientras exista, aunque la VM esté apagada.
+# ---------------------------------------------------------------
+resource "azurerm_managed_disk" "data" {
+  name                 = "disk-${var.project_name}-data"
+  resource_group_name  = azurerm_resource_group.main.name
+  location             = azurerm_resource_group.main.location
+  storage_account_type = "Standard_LRS"
+  create_option        = "Empty" # disco vacío, sin imagen ni datos previos
+  disk_size_gb         = 10
+}
+
+# ---------------------------------------------------------------
+# ASOCIACIÓN DISCO <-> VM
+# Conecta el disco a la VM. "lun" es el número de ranura del disco.
+# ---------------------------------------------------------------
+resource "azurerm_virtual_machine_data_disk_attachment" "data" {
+  managed_disk_id    = azurerm_managed_disk.data.id
+  virtual_machine_id = azurerm_linux_virtual_machine.main.id
+  lun                = 0
+  caching            = "ReadWrite"
+}
+
+# ---------------------------------------------------------------
+# TABLA DE RUTAS DE LA SUBRED PÚBLICA
+# Una única ruta por defecto: todo el tráfico (0.0.0.0/0) sale
+# directamente a Internet.
+# ---------------------------------------------------------------
+resource "azurerm_route_table" "public" {
+  name                = "rt-${var.project_name}-public"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+
+  route {
+    name           = "default-to-internet"
+    address_prefix = "0.0.0.0/0" # cualquier destino
+    next_hop_type  = "Internet"  # siguiente salto: Internet
+  }
+}
+
+# ---------------------------------------------------------------
+# TABLA DE RUTAS DE LA SUBRED PRIVADA
+# La ruta por defecto va a "None": el tráfico hacia fuera de la
+# red virtual se descarta, así que la subred no tiene Internet.
+# El tráfico interno de la VNet sigue funcionando (ruta del sistema).
+# ---------------------------------------------------------------
+resource "azurerm_route_table" "private" {
+  name                = "rt-${var.project_name}-private"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+
+  route {
+    name           = "block-internet"
+    address_prefix = "0.0.0.0/0"
+    next_hop_type  = "None" # descartar el tráfico
+  }
+}
+
+# ---------------------------------------------------------------
+# ASOCIACIONES TABLA DE RUTAS <-> SUBRED
+# Como con el NSG, una tabla no tiene efecto hasta asociarla.
+# ---------------------------------------------------------------
+resource "azurerm_subnet_route_table_association" "public" {
+  subnet_id      = azurerm_subnet.public.id
+  route_table_id = azurerm_route_table.public.id
+}
+
+resource "azurerm_subnet_route_table_association" "private" {
+  subnet_id      = azurerm_subnet.private.id
+  route_table_id = azurerm_route_table.private.id
+}
