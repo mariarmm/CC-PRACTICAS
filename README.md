@@ -10,7 +10,7 @@ Autora: María Ramos Martínez
 - Hitos:
   - [**Hito 1:** Definición del Proyecto, Modelo de Negocio y Arquitectura de Referencia](/hitos/hito1.md).
   - [**Hito 2:** Empaquetado Cloud Native, Entorno Local e Integración Continua (CI)](/hitos/hito2.md).
-
+  - [**Hito 3:** Aprovisionamiento con Infraestructura como Código (IaC) y Verificación del Reconciler Pattern](/hitos/hito3.md)
 
 ## Estrategia de ramas
 El proyecto usará **main** como rama principal, destinada a mantener una versión estable del código y la documentación.
