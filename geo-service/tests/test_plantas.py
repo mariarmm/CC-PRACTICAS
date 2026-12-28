@@ -102,3 +102,13 @@ def test_codigo_repetido_en_la_misma_parcela(client):
     crear_planta(parcela, "P-001")
     with pytest.raises(IntegrityError):
         crear_planta(parcela, "P-001")
+
+
+# Se obtienen los datos de una parcela concreta
+def test_consultar_parcela(client):
+    parcela = crear_parcela(client)
+    r = client.get(f"/parcelas/{parcela}", headers=auth())
+    assert r.json() == {"id": parcela, **PARCELA, "propietario_id": 1}
+
+    assert client.get("/parcelas/999", headers=auth()).status_code == 404
+    assert client.get(f"/parcelas/{parcela}").status_code == 401
