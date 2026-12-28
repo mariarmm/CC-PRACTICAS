@@ -32,6 +32,14 @@ def geo(monkeypatch):
 
     def get_simulado(url, headers, timeout):
         peticiones.append({"url": url, "headers": headers})
+
+        # La parcela 10 existe y las demás no
+        if url.endswith("/parcelas/10"):
+            return httpx.Response(200, json={"id": 10})
+        if "/parcelas/" in url:
+            return httpx.Response(404)
+
+        # Las plantas 1 y 2 existen y las demás no
         planta_id = int(url.rsplit("/", 1)[1])
         if planta_id in (1, 2):
             return httpx.Response(200, json={"id": planta_id, "parcela_id": 10})
