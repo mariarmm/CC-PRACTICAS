@@ -18,3 +18,20 @@ class ParcelaOut(BaseModel):
     nombre: str
     descripcion: str | None
     propietario_id: int
+
+# Contrato para mostrar info de la planta
+class PlantaOut(BaseModel):
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    parcela_id: int
+    codigo: str
+    especie: str | None
+    latitud: float
+    longitud: float
+
+# Contrato para la respuesta de una importación correcta
+class ImportacionOut(BaseModel):
+    parcela_id: int
+    importadas: int
