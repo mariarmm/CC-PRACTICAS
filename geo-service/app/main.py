@@ -109,6 +109,12 @@ def listar_plantas(parcela_id: int, db: Session = Depends(get_db), usuario: Usua
     return db.scalars(consulta).all()
 
 
+# Endpoint para consultar una parcela
+@app.get("/parcelas/{parcela_id}", response_model=schemas.ParcelaOut)
+def consultar_parcela(parcela_id: int, db: Session = Depends(get_db), usuario: UsuarioToken = Depends(get_usuario_actual),):
+    return obtener_parcela(parcela_id, db, usuario)
+
+
 # Endpoint para consultar una planta
 @app.get("/plantas/{planta_id}", response_model=schemas.PlantaOut)
 def consultar_planta(planta_id: int, db: Session = Depends(get_db), usuario: UsuarioToken = Depends(get_usuario_actual),):
