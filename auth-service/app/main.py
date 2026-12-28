@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from . import models, schemas, security
 from .database import Base, engine, get_db
 from .roles import Rol
-from .dependencies import get_usuario_actual
+from .dependencies import get_usuario_actual, requiere_roles
 
 # Funcion que se ejecuta al arrancar la app
 @asynccontextmanager
@@ -84,3 +84,68 @@ def login(datos: schemas.LoginIn, db: Session = Depends(get_db)):
 @app.get("/auth/me", response_model=schemas.UsuarioOut)
 def me(usuario: models.Usuario = Depends(get_usuario_actual)):
     return usuario
+
+
+# Endpoint para que un encargado cree un trabajador
+@app.post("/auth/trabajadores", response_model=schemas.UsuarioOut, status_code=status.HTTP_201_CREATED,)
+# Reutiliza RegisterIn porque los datos de entrada son los mismos que en el registro
+# requiere_roles comprueba el token y el rol antes de ejecutar la función
+def crear_trabajador(datos: schemas.RegisterIn, db: Session = Depends(get_db), encargado: models.Usuario = Depends(requiere_roles(Rol.ENCARGADO)),):
+
+    trabajador = models.Usuario(
+        email=datos.email.lower(),
+        nombre=datos.nombre,
+        password_hash=security.hash_password(datos.password),
+        rol=Rol.TRABAJADOR.value,   # lo fija el servidor, no el cliente
+        encargado_id=encargado.id,  # se obtiene del token
+    )
+    db.add(trabajador)
+    try:
+        db.commit()
+
+    # El email es único entre todos los usuarios, sean encargados o trabajadores
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "El email ya está registrado")
+
+    db.refresh(trabajador)
+
+    return trabajador
+
+
+# Endpoint para listar los trabajadores
+@app.get("/auth/trabajadores", response_model=list[schemas.UsuarioOut])
+def listar_trabajadores(db: Session = Depends(get_db), usuario: models.Usuario = Depends(requiere_roles(Rol.ADMIN, Rol.ENCARGADO)),):
+
+    consulta = (
+        select(models.Usuario)
+        .where(models.Usuario.rol == Rol.TRABAJADOR.value)
+        .order_by(models.Usuario.id)
+    )
+
+    # El encargado solo ve a los suyos. El admin los ve todos
+    if usuario.rol == Rol.ENCARGADO.value:
+        consulta = consulta.where(models.Usuario.encargado_id == usuario.id)
+
+    return db.scalars(consulta).all()
+
+
+# Endpoint para borrar un trabajador
+# 204 significa que ha ido bien y que la respuesta no lleva cuerpo
+@app.delete("/auth/trabajadores/{trabajador_id}", status_code=status.HTTP_204_NO_CONTENT)
+def borrar_trabajador(trabajador_id: int, db: Session = Depends(get_db), usuario: models.Usuario = Depends(requiere_roles(Rol.ADMIN, Rol.ENCARGADO)),):
+
+    trabajador = db.get(models.Usuario, trabajador_id)
+
+    # Se comprueba el rol para que no se pueda borrar a un encargado o a un admin
+    existe = trabajador is not None and trabajador.rol == Rol.TRABAJADOR.value
+
+    # El admin puede borrar a cualquier trabajador y el encargado solo a los suyos
+    permitido = existe and (usuario.rol == Rol.ADMIN.value or trabajador.encargado_id == usuario.id)
+
+    # Mismo error si no existe o si es de otro encargado
+    if not permitido:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Trabajador no encontrado")
+
+    db.delete(trabajador)
+    db.commit()
