@@ -85,6 +85,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${TREAT_DB_USER}:${TREAT_DB_PASSWORD}@treatments-db:5432/${TREAT_DB_NAME}
       JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET}
+      GEO_SERVICE_URL: http://geo-service:8000
     depends_on:
       treatments-db:
         condition: service_healthy
