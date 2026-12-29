@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, status
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select 
 from sqlalchemy.orm import Session
@@ -8,12 +8,11 @@ from sqlalchemy.orm import Session
 from . import geo_client, models, schemas
 from .database import Base, engine, get_db
 from .dependencies import UsuarioToken, bearer, get_usuario_actual
-
+from .roles import Rol
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Todavía no hay modelos, así que no se crea ninguna tabla.
-    # Se crearán aquí cuando se añadan en models.py
+    # Crea las tablas de models.py si no existen
     Base.metadata.create_all(bind=engine)
     yield
 
@@ -71,3 +70,45 @@ def consultar_historial(planta_id: int, db: Session = Depends(get_db), usuario: 
     )
 
     return db.scalars(consulta).all()
+
+
+# Endpoint para consultar las anotaciones de todas las plantas de una parcela
+# Uso: /tratamientos?parcelaId=1
+@app.get("/tratamientos", response_model=list[schemas.TratamientoOut])
+def listar_tratamientos(parcela_id: int = Query(alias="parcelaId"), db: Session = Depends(get_db), usuario: UsuarioToken = Depends(get_usuario_actual), credenciales: HTTPAuthorizationCredentials = Depends(bearer),):
+
+    # Comprueba que el usuario tiene acceso a la parcela
+    parcela = geo_client.obtener_parcela(parcela_id, credenciales.credentials)
+
+    consulta = (
+        select(models.Tratamiento)
+        .where(models.Tratamiento.parcela_id == parcela["id"])
+        .order_by(models.Tratamiento.fecha.desc(), models.Tratamiento.id.desc())
+    )
+
+    return db.scalars(consulta).all()
+
+
+# Endpoint para borrar una anotación
+@app.delete("/tratamientos/{tratamiento_id}", status_code=status.HTTP_204_NO_CONTENT)
+def borrar_tratamiento(tratamiento_id: int, db: Session = Depends(get_db), usuario: UsuarioToken = Depends(get_usuario_actual), credenciales: HTTPAuthorizationCredentials = Depends(bearer),):
+
+    tratamiento = db.get(models.Tratamiento, tratamiento_id)
+
+    if tratamiento is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Tratamiento no encontrado")
+
+    # Si es de otra finca, responde igual que si no existiera
+    try:
+        geo_client.obtener_planta(tratamiento.planta_id, credenciales.credentials)
+    except HTTPException as error:
+        if error.status_code == status.HTTP_404_NOT_FOUND:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Tratamiento no encontrado")
+        raise   # cualquier otro error se devuelve tal cual
+
+    # El trabajador solo borra lo que ha apuntado él. El encargado y el admin, cualquiera
+    if usuario.rol == Rol.TRABAJADOR and tratamiento.autor_id != usuario.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo puedes borrar tus propias anotaciones")
+
+    db.delete(tratamiento)
+    db.commit()
