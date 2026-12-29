@@ -1,0 +1,17 @@
+# Plantilla de variables. NO contiene valores reales.
+# Uso:  cp terraform.tfvars.example terraform.tfvars
+# y rellena cada valor. El fichero terraform.tfvars real se incluye en el
+# .gitignore.
+
+# ID de tu suscripción de Azure.
+# Para obtenerla:  az account show --query id -o tsv
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# Tu IP pública con /32 (solo esa IP podrá entrar por SSH).
+# Para obtenerla:  curl -4 ifconfig.me
+allowed_ssh_cidr = "203.0.113.5/32"
+
+# Contenido de tu clave pública SSH (la que termina en .pub).
+# Para obtenerla:  cat ~/.ssh/agrotrace.pub
+ssh_public_key = "ssh-ed25519 AAAA...tu-clave-publica... agrotrace"
+
